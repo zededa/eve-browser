@@ -80,7 +80,7 @@ its own `x-evek-zedcloud-token` header, so the two never mix.
 | Inbound portmaps | Off (they would only listen inside the server); `EVEK_INBOUND_BIND=<addr>` turns them on |
 | zedcloud proxy | `/zapi/*` forwards only to `*.zededa.net` (or `EVEK_ZEDCLOUD_HOSTS` for labs/mocks); the token comes in `x-evek-zedcloud-token` and goes out as `Authorization: Bearer`, never stored or logged |
 | Controllers | Only `EVEK_PROFILES` (default `zedcloud`); the page lists only these (via `/site.js`) |
-| `/share/` | Only `pillar.erofs`, `debug.erofs`, `newlog/`, `edgeview/` and the offered profiles' seeds; other seeds and lab files 404 |
+| `/share/` | Only `pillar.erofs`, `debug.erofs`, `services.erofs`, `newlog/`, `edgeview/` and the offered profiles' seeds; other seeds and lab files 404 |
 
 ## Environment reference
 
@@ -117,4 +117,9 @@ its own `x-evek-zedcloud-token` header, so the two never mix.
 - Build artifacts the image needs (gitignored, regenerate after
   cloning): `share/pillar.erofs` (`scripts/build-pillar-erofs.sh`),
   `share/debug.erofs` (`scripts/build-debug-erofs.sh`), `share/newlog/`
-  and `share/edgeview/` (`scripts/extract-eve-services.sh`).
+  and `share/edgeview/` (`scripts/extract-eve-services.sh`), then
+  `share/services.erofs` from those (`scripts/build-services-erofs.sh`).
+  The page attaches `services.erofs` as a disk, so the node takes its
+  device-log and Edge View programs from it instead of downloading them
+  from the server (an older server without it still serves `newlog/` and
+  `edgeview/` for download).

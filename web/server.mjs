@@ -70,7 +70,7 @@ const SITE_CLUSTERS = (process.env.EVEK_CLUSTERS ?? "").split(",").map((s) => s.
 // (other controllers' seeds, lab binaries) stays private.
 function sharePublic(rel) {
   if (!HOSTED) return true;
-  return rel === "pillar.erofs" || rel === "debug.erofs" || /^(newlog|edgeview)\/[A-Za-z0-9._-]+$/.test(rel)
+  return rel === "pillar.erofs" || rel === "debug.erofs" || rel === "services.erofs" || /^(newlog|edgeview)\/[A-Za-z0-9._-]+$/.test(rel)
     || SITE_PROFILES.some((p) => new RegExp(`^${PROFILE_DIRS[p]}/[A-Za-z0-9._-]+$`).test(rel));
 }
 

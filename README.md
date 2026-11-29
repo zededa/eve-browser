@@ -97,6 +97,7 @@ scripts/gen-adam-pki.sh        # CA + server/signing/encrypt certs + eve-config 
 # 2. stock EVE services grafted beside pillar (device logs, edgeview);
 #    optional — without them those two features are off
 scripts/extract-eve-services.sh 17.14.0
+scripts/build-services-erofs.sh    # packs them as share/services.erofs (a disk the page attaches)
 
 # 3. the page
 cd web && npm install && node server.mjs    # http://localhost:8090/

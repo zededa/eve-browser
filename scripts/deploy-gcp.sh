@@ -81,7 +81,7 @@ push)
     --full) FULL=1 ;; --force-restart) MODE=force ;;
     *) echo "unknown option: $a"; exit 1 ;; esac; done
   [ -f "$SECRETS/evek.env" ] || { echo "set a password first: $0 password"; exit 1; }
-  for f in share/pillar.erofs share/debug.erofs share/newlog/newlogd share/edgeview/edge-view; do
+  for f in share/pillar.erofs share/debug.erofs share/services.erofs share/newlog/newlogd share/edgeview/edge-view; do
     [ -e "$f" ] || { echo "missing $f (see the Dockerfile header)"; exit 1; }
   done
   umask 077
@@ -99,7 +99,7 @@ push)
   # settings except the page files
   SERVER_HASH=$( { cat Dockerfile web/server.mjs web/hash-password.mjs web/package.json web/package-lock.json \
       deploy/run.sh "$SECRETS/Caddyfile" "$SECRETS/evek.env" "$SECRETS/site.env" "$SECRETS/app.env";
-    find share/pillar.erofs share/debug.erofs share/newlog share/edgeview share/eve-config-zedcloud web-ready \
+    find share/pillar.erofs share/debug.erofs share/services.erofs share/newlog share/edgeview share/eve-config-zedcloud web-ready \
       -type f -exec shasum -a 256 {} + | sort -k2; } | shasum -a 256 | cut -c1-16)
   push_page() {
     # (macOS tar: leave out Apple metadata the server's tar would warn about)

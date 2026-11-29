@@ -182,6 +182,7 @@ let vm = null;
 let nodeRunning = false; // a kernel is up (or coming up) in this tab
 let onboardedNow = false; // this start onboarded the node (vs. re-verified it)
 let hasDebug = false;    // the server offers EVE's debug service image
+const diskDev = { services: "", debug: "" }; // guest device of each optional disk ("" = not attached)
 let deviceUuid = "";
 // the guest reaches this page's server at 10.0.2.2:<port> (hostLoopback);
 // the server says which port, since behind a TLS proxy the page's own
@@ -269,8 +270,16 @@ async function boot(opts = {}) {
   await stage("boot", async () => {
     const template = new Uint8Array(await (await fetch("/assets/kwdata.kwsparse.gz")).arrayBuffer());
     // EVE's debug service (sshd, collect-info) is optional: a third disk
-    // (/dev/wdd) when the server has the image
+    // when the server has the image
     hasDebug = await fetch("/share/debug.erofs", { method: "HEAD" }).then((r) => r.ok).catch(() => false);
+    // the stock EVE services (device logs, Edge View) as a disk too, so the
+    // node needs nothing from the relay's machine; an older server without
+    // it falls back to the node downloading them (SVC_BASE)
+    const hasServices = await fetch("/share/services.erofs", { method: "HEAD" }).then((r) => r.ok).catch(() => false);
+    // optional disks follow data (wdb) and pillar (wdc): wdd, wde, …
+    const extra = [...(hasServices ? ["services"] : []), ...(hasDebug ? ["debug"] : [])];
+    for (const n of ["services", "debug"])
+      diskDev[n] = extra.includes(n) ? `/dev/wd${String.fromCharCode(100 + extra.indexOf(n))}` : "";
     vm = await createKernel({
       worker: true,
       kernel: new URL("/assets/unkernel.wasm", location.href).href,
@@ -291,7 +300,7 @@ async function boot(opts = {}) {
         // clear-space loop over /persist at every start
         { kind: "data", template, name: DATA_DISK, size: 6 * 2 ** 30 },
         { kind: "http", url: new URL("/share/pillar.erofs", location.href).href, readOnly: true },
-        ...(hasDebug ? [{ kind: "http", url: new URL("/share/debug.erofs", location.href).href, readOnly: true }] : []),
+        ...extra.map((n) => ({ kind: "http", url: new URL(`/share/${n}.erofs`, location.href).href, readOnly: true })),
       ],
       onProgress: (p) => { if (p.stage) log(`[boot] ${p.stage}${p.loaded ? ` ${Math.round(p.loaded / 1048576)} MiB` : ""}`, "dim"); },
     });
@@ -442,11 +451,22 @@ apk add iptables ip6tables 2>&1 | tail -1
 apk add socat 2>&1 | tail -1
 # stock EVE services that live beside pillar on real EVE-OS (each its own
 # container there): device logs (memlogd + logwrite, newlogd) and
-# edgeview. The page serves them from share/ (extract-eve-services.sh);
-# best-effort — a missing binary only disables that service.
+# edgeview. They come on the services disk (build-services-erofs.sh) and
+# are copied whenever the disk has a different build, so a new image
+# updates the node; an older server without that disk serves them for
+# download. Best-effort: a missing binary only disables that service.
+SVCDEV=${diskDev.services}
+if [ -n "$SVCDEV" ] && [ -b "$SVCDEV" ]; then
+  mkdir -p /mnt/services
+  mountpoint -q /mnt/services || mount -t erofs -o ro "$SVCDEV" /mnt/services
+fi
 for f in newlog/memlogd newlog/logwrite newlog/newlogd edgeview/edge-view edgeview/edge-view-init.sh; do
   b=/eve/usr/bin/\${f#*/}
-  [ -x "$b" ] || { wget -q -O "$b.tmp" ${SVC_BASE}/share/$f && chmod +x "$b.tmp" && mv "$b.tmp" "$b"; } || { rm -f "$b.tmp"; echo "EVE service binary $f unavailable"; }
+  if [ -f /mnt/services/$f ]; then
+    cmp -s /mnt/services/$f "$b" || { cp -f /mnt/services/$f "$b.tmp" && chmod +x "$b.tmp" && mv "$b.tmp" "$b"; } || { rm -f "$b.tmp"; echo "EVE service binary $f unavailable"; }
+  else
+    [ -x "$b" ] || { wget -q -O "$b.tmp" ${SVC_BASE}/share/$f && chmod +x "$b.tmp" && mv "$b.tmp" "$b"; } || { rm -f "$b.tmp"; echo "EVE service binary $f unavailable"; }
+  fi
 done
 cp -f /usr/sbin/xtables-nft-multi /eve/usr/sbin/xtables-nft-multi 2>/dev/null
 cp -f /usr/lib/xtables/*.so /eve/usr/lib/xtables/ 2>/dev/null
@@ -622,15 +642,16 @@ if [ -x /eve/usr/bin/edge-view-init.sh ] && [ -x /eve/usr/bin/edge-view ]; then
   echo edgeview-supervisor-started
 fi
 # EVE's debug service, as on a real device: its own root (the stock
-# lfedge/eve-debug image on /dev/wdd, writable overlay on the data disk)
+# lfedge/eve-debug image on its own disk, writable overlay on the data disk)
 # with the host binds from its build.yml, running its debug-services.sh:
 # sshd (keys = /run/authorized_keys, which pillar fills from
 # debug.enable.ssh; refuses to start when remote access is disabled) and
 # the collect-info watcher Edge View uses for support bundles
-if [ -b /dev/wdd ]; then
+DBGDEV=${diskDev.debug}
+if [ -n "$DBGDEV" ] && [ -b "$DBGDEV" ]; then
   R=/evedebug
   mkdir -p /mnt/debug /data/debug/upper /data/debug/work $R
-  mountpoint -q $R || { mount -t erofs -o ro /dev/wdd /mnt/debug &&
+  mountpoint -q $R || { mount -t erofs -o ro "$DBGDEV" /mnt/debug &&
     mount -t overlay overlay -olowerdir=/mnt/debug,upperdir=/data/debug/upper,workdir=/data/debug/work $R; }
   bind() { [ -e "$R$2" ] || touch "$R$2"; mountpoint -q "$R$2" || mount --bind "$1" "$R$2"; }
   bind /eve /hostfs; bind /eve/config /config; bind /eve/run /run; bind /eve/tmp /tmp

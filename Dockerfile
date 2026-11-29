@@ -4,6 +4,7 @@
 #   share/pillar.erofs    scripts/build-pillar-erofs.sh regenerates it
 #   share/newlog/, share/edgeview/   scripts/extract-eve-services.sh
 #   share/debug.erofs   scripts/build-debug-erofs.sh (sshd, collect-info)
+#   share/services.erofs scripts/build-services-erofs.sh (after extract-eve-services.sh)
 # Only the zedcloud seed goes in: the Adam/orchestrator seeds carry lab
 # onboarding keys and cannot work on a hosted site anyway.
 FROM node:22-alpine
@@ -14,6 +15,7 @@ COPY web/ web/
 COPY web-ready/ web-ready/
 COPY share/pillar.erofs share/pillar.erofs
 COPY share/debug.erofs share/debug.erofs
+COPY share/services.erofs share/services.erofs
 COPY share/newlog/ share/newlog/
 COPY share/edgeview/ share/edgeview/
 COPY share/eve-config-zedcloud/ share/eve-config-zedcloud/
