@@ -1,0 +1,17 @@
+# TLS front for the EVE in a browser page (certificates from Let's Encrypt, renewed
+# automatically). EVEK_DOMAIN comes from the environment, e.g.
+# www.example.com; the optional EVEK_APEX block (a bare domain such as
+# example.com) redirects to it, and the deploy script drops it when unset.
+{$EVEK_DOMAIN} {
+	# Host is preserved by default (the server's Origin check needs it);
+	# WebSockets (/wisp, /inbound) pass through with no idle timeout.
+	reverse_proxy app:8090 {
+		header_up -Authorization
+		flush_interval -1
+	}
+	header Strict-Transport-Security "max-age=31536000"
+}
+
+{$EVEK_APEX} {
+	redir https://{$EVEK_DOMAIN}{uri} permanent
+}

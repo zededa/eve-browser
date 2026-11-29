@@ -1,0 +1,10 @@
+.git
+unkernel
+pillar
+out
+adam/run
+share/k3s
+web/node_modules
+spike/node_modules
+docs
+spike

@@ -1,0 +1,43 @@
+EVE in a browser
+Copyright 2026 ZEDEDA, Inc.
+
+This product is licensed under the Apache License, Version 2.0 (see the
+LICENSE file), except for the third-party components below, which keep
+their own licenses.
+
+Third-party components in this repository
+-----------------------------------------
+
+web-ready/unkernel.wasm
+  The Linux 7.3 kernel compiled to WebAssembly with unkernel's patches,
+  its kwemu CPU and base system, built from
+  https://github.com/zededa/eve-unkernel (a fork of
+  https://github.com/pithings/unkernel that changes only the kernel
+  configuration). GPL-2.0-only (Linux, the kernel patches, the base
+  system) and GPL-2.0-or-later (unkernel). Source: that repository.
+
+web-ready/alpine.erofs, alpine.id, distros.json, kwdata.kwsparse.gz
+  unkernel's Alpine Linux 3.24 distribution image, its index and the data
+  disk template. The Alpine packages keep their own licenses (for
+  example BusyBox, GPL-2.0; musl, MIT); sources at
+  https://pkgs.alpinelinux.org and in unkernel's guest/ directory.
+
+share/eve-config-zedcloud/onboard.cert.pem, onboard.key.pem,
+root-certificate.pem
+  EVE's standard onboarding certificate and root certificate, from
+  LF Edge EVE (https://github.com/lf-edge/eve, conf/). Apache-2.0.
+
+share/eve-config-zedcloud/v2tlsbaseroot-certificates.pem
+  A public root CA bundle (Mozilla's CA store as distributed by
+  ca-certificates). MPL-2.0.
+
+share/sha256sum-arm64.txt
+  k3s release checksums (https://github.com/k3s-io/k3s). Apache-2.0.
+
+Not in this repository
+----------------------
+
+npm installs the unkernel JavaScript SDK (MIT) and xterm.js (MIT).
+The hosted container image also carries build artifacts made by the
+scripts in scripts/: EVE 17.14.0's pillar, debug, newlog and edgeview
+images (LF Edge EVE, Apache-2.0) and LinuxKit's memlogd (Apache-2.0).

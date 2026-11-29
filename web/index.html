@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVE in a browser</title>
+<meta name="description" content="A real EVE-OS edge node running in a browser tab, onboarded to the ZEDEDA orchestration service.">
+<link rel="icon" href="/eve-tile.svg" type="image/svg+xml">
+<link rel="icon" href="/icon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/xterm/css/xterm.css">
+<style>
+  :root { color-scheme: dark; --bg: #0b0f14; --card: #11161d; --line: #1f2733; --text: #d7dde5; --muted: #8b96a5;
+          --accent: #10cfc9; --link: #6fd8d4; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif;
+         display: flex; flex-direction: column; }
+  a { color: var(--link); }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 18px; }
+  header .logo { width: 30px; height: 30px; flex: 0 0 auto; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: .2px; white-space: nowrap; }
+  header .sub { color: var(--muted); font-size: 12.5px; }
+  header nav { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .navbtn { background: transparent; border: 1px solid var(--line); color: var(--text); border-radius: 7px; padding: 5px 11px;
+            font-size: 13px; font-weight: 500; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .navbtn:hover { border-color: #33404f; background: #141b24; }
+  .navbtn svg { width: 15px; height: 15px; fill: currentColor; }
+  /* three resizable regions: terminal / log (row handle) | side column (column handle);
+     sizes live in --term-h (% of the left column) and --side-w (px), set by main.js */
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(380px, 1fr) 12px var(--side-w, 350px); padding: 0 14px 14px; }
+  .col { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+  #leftcol { gap: 0; }
+  .col.side { overflow-y: auto; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .card > strong { font-size: 13px; }
+  #term { flex: 0 0 var(--term-h, 55%); min-height: 120px; padding: 6px; }
+  #term .xterm { height: 100%; }
+  #log { flex: 1 1 0; min-height: 80px; overflow: auto; font: 11.5px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+  .gutter { position: relative; flex: 0 0 10px; touch-action: none; outline: none; }
+  .gutter-row { cursor: row-resize; }
+  .gutter-col { cursor: col-resize; }
+  .gutter::after { content: ""; position: absolute; border-radius: 2px; background: var(--line); transition: background .12s; }
+  .gutter-row::after { left: 50%; top: 50%; width: 44px; height: 4px; transform: translate(-50%, -50%); }
+  .gutter-col::after { left: 50%; top: 50%; width: 4px; height: 44px; transform: translate(-50%, -50%); }
+  .gutter:hover::after, .gutter:focus-visible::after, body.dragging .gutter.active::after { background: var(--accent); }
+  body.dragging { user-select: none; }
+  body.dragging.row { cursor: row-resize; }
+  body.dragging.col { cursor: col-resize; }
+  #log .dim { color: #717d8d; }
+  #log .err { color: #ff7a7a; }
+  #log .warn { color: #e8b35a; }
+  #log .okline { color: #5fd28a; }
+  .controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  button { background: var(--accent); border: 0; color: #032321; border-radius: 7px; padding: 7px 18px; font-size: 14px; font-weight: 650; cursor: pointer; }
+  button:hover:not(:disabled) { filter: brightness(1.08); }
+  button:disabled { background: #2a3443; color: #77818f; cursor: default; }
+  label { color: #aeb8c5; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+  #stages { list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
+  #stages li { display: flex; align-items: center; gap: 9px; padding: 4.5px 0; color: #768292; }
+  #stages li .dot { width: 9px; height: 9px; border-radius: 50%; background: #2a3443; flex: 0 0 auto; }
+  #stages li.run { color: var(--text); }
+  #stages li.run .dot { background: #e8b35a; animation: pulse 1.2s infinite alternate; }
+  #stages li.ok { color: #aeb8c5; }
+  #stages li.ok .dot { background: #34c06c; }
+  #stages li.fail { color: #ff8e8e; }
+  #stages li.fail .dot { background: #e5484d; }
+  @keyframes pulse { from { opacity: .45 } to { opacity: 1 } }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 2px 0 0; font-size: 12.5px; }
+  dt { color: var(--muted); } dd { margin: 0; font-family: ui-monospace, Menlo, monospace; font-size: 12px; overflow-wrap: anywhere; }
+  #appstate { font-weight: 700; }
+  .field { display: block; width: 100%; margin-top: 6px; background: var(--bg); color: var(--text);
+           border: 1px solid #2a3443; border-radius: 6px; padding: 6px 8px; font-size: 12.5px; }
+  .field:focus { outline: none; border-color: var(--accent); }
+  .field::placeholder { color: #5d6877; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 5px; }
+  button.mini { background: #2a3443; color: #d7dde5; font-size: 11.5px; font-weight: 550; padding: 2px 9px; border-radius: 5px; }
+  .ext { font-size: 12.5px; text-decoration: none; }
+  .ext:hover { text-decoration: underline; }
+
+  /* About overlay */
+  dialog#about { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 0; border: 1px solid #2a3443;
+                 border-radius: 12px; background: #0f141b; color: var(--text); }
+  dialog#about::backdrop { background: rgba(3, 6, 10, .72); }
+  .about-head { position: sticky; top: 0; display: flex; align-items: center; gap: 12px; padding: 16px 22px; background: #0f141b;
+                border-bottom: 1px solid var(--line); }
+  .about-head img { width: 34px; height: 34px; }
+  .about-head h2 { margin: 0; font-size: 18px; }
+  .iconbtn { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; flex: 0 0 auto;
+             background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 8px; }
+  .iconbtn:hover:not(:disabled) { background: #1b2430; border-color: var(--line); color: var(--text); filter: none; }
+  .iconbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .iconbtn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .about-head .iconbtn { margin-left: auto; }
+  /* node switcher + new-node dialog */
+  .noderow { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .noderow label { flex: 0 0 auto; }
+  .noderow select { margin-top: 0; flex: 1; min-width: 0; }
+  dialog#newnode-dlg { width: min(380px, calc(100vw - 32px)); padding: 20px; border: 1px solid #2a3443; border-radius: 12px;
+                       background: #0f141b; color: var(--text); }
+  dialog#newnode-dlg::backdrop { background: rgba(3, 6, 10, .6); }
+  dialog#newnode-dlg h2 { margin: 0 0 4px; font-size: 16px; }
+  .dlg-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .dlg-actions .secondary { background: #2a3443; color: var(--text); }
+  #newnode-err { color: #ff8e8e; min-height: 1.2em; }
+  /* start card: node, its state, setup steps (new nodes only), one main button */
+  .node-state { display: flex; align-items: center; gap: 8px; margin: 9px 0 2px; font-size: 12.5px; color: var(--muted); }
+  .badge { flex: 0 0 auto; font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: #1b2430; color: var(--muted); }
+  .badge.new { border-color: var(--accent); color: var(--accent); background: transparent; }
+  .badge.ready { background: var(--accent); border-color: var(--accent); color: #032321; }
+  .badge.running { background: #1f4d33; border-color: #2f7a4f; color: #8ff0b5; }
+  .badge.failed { background: #4a1d20; border-color: #7a2f33; color: #ffb3b3; }
+  .badge.reset { background: #4a3a17; border-color: #7a6227; color: #f2d58a; }
+  .badge.busy { background: #2a3443; border-color: #3a4656; color: #c5cfdb; }
+  .step { display: flex; align-items: center; gap: 8px; margin: 13px 0 0; font-size: 13px; color: var(--muted); }
+  .step .num { width: 20px; height: 20px; flex: 0 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; border: 1px solid #2c3746; }
+  .step.now { color: var(--text); font-weight: 600; }
+  .step.now .num { background: var(--accent); border-color: var(--accent); color: #032321; }
+  .step.done .num { background: #1f4d33; border-color: #2f7a4f; color: #8ff0b5; }
+  .tokenrow { display: flex; gap: 6px; margin-top: 6px; }
+  .tokenrow .field { margin-top: 0; flex: 1; min-width: 0; }
+  .tokenrow .mini { flex: 0 0 auto; }
+  .attn { border-color: var(--accent) !important; animation: attn 1.4s ease-in-out infinite alternate; }
+  @keyframes attn { from { box-shadow: 0 0 0 2px rgba(16, 207, 201, .12); } to { box-shadow: 0 0 0 4px rgba(16, 207, 201, .32); } }
+  @media (prefers-reduced-motion: reduce) { .attn { animation: none; box-shadow: 0 0 0 3px rgba(16, 207, 201, .25); } }
+  button.mini.go { background: var(--accent); color: #032321; }
+  #boot.wide { display: block; width: 100%; margin-top: 14px; padding: 9px 16px; font-size: 14.5px; }
+  #boot-note { text-align: center; }
+  details#more { margin-top: 10px; }
+  details#more summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
+  .more-items { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin-top: 7px; }
+  .linkbtn { background: none; border: 0; padding: 0; color: #ff9b9b; font-size: 12.5px; font-weight: 500; cursor: pointer; }
+  .linkbtn:hover:not(:disabled) { text-decoration: underline; filter: none; }
+  .linkbtn:disabled { color: #5d6877; background: none; cursor: default; }
+  .linkbtn.plain { color: var(--link); }
+  /* site-update notice: a slim bar above the header, in the flow (covers nothing) */
+  .update-bar { display: flex; align-items: center; gap: 10px; padding: 5px 14px 5px 18px; background: #0d2423;
+                border-bottom: 1px solid #1d4f4c; font-size: 13px; }
+  .update-bar #update-text { flex: 1; min-width: 0; }
+  .update-bar .mini { flex: 0 0 auto; }
+  .iconbtn.small { width: 24px; height: 24px; }
+  .iconbtn.small svg { width: 12px; height: 12px; }
+  #boot.secondary-btn { background: #1b2430; color: var(--text); border: 1px solid #2c3746; }
+  #boot.secondary-btn:hover:not(:disabled) { border-color: var(--accent); filter: none; }
+  .about-body { padding: 6px 22px 22px; font-size: 14px; line-height: 1.6; }
+  .about-body h3 { font-size: 14.5px; margin: 20px 0 6px; color: #f0f4f8; }
+  .about-body p { margin: 6px 0; }
+  .about-body ol, .about-body ul { margin: 6px 0; padding-left: 22px; }
+  .about-body li { margin: 3px 0; }
+  .about-body code { font: 12.5px ui-monospace, Menlo, monospace; background: #19212b; padding: 1px 5px; border-radius: 4px; }
+  .stack { display: grid; gap: 6px; margin: 10px 0; }
+  .stack div { background: #141b24; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; padding: 7px 11px; font-size: 13px; }
+  .stack b { color: #f0f4f8; }
+  .about-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; }
+
+  @media (max-width: 900px) {
+    body { height: auto; }
+    main { grid-template-columns: 1fr; gap: 10px; }
+    .gutter { display: none; }
+    #leftcol { gap: 10px; }
+    .col.side { order: -1; overflow: visible; }
+    #term { flex: none; height: 320px; min-height: 320px; }
+    #log { max-height: 320px; }
+    header .sub { display: none; }
+  }
+</style>
+</head>
+<body>
+<div id="update-bar" class="update-bar" role="status" hidden>
+  <span id="update-text">EVE in a browser was updated.</span>
+  <button id="update-go" class="mini go" type="button">Reload and restart node</button>
+  <button id="update-dismiss" class="iconbtn small" type="button" aria-label="Dismiss">
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+</div>
+<header>
+  <img class="logo" src="/eve-icon.svg" alt="EVE">
+  <h1>EVE in a browser</h1>
+  <span class="sub">A real EVE-OS edge node in this tab, managed from the ZEDEDA orchestration service</span>
+  <nav>
+    <button id="about-open" class="navbtn" type="button">About</button>
+    <a class="navbtn" href="https://github.com/zededa/eve-browser" target="_blank" rel="noopener" aria-label="GitHub repository">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      GitHub</a>
+    <a id="signout" class="navbtn" href="/logout" style="display:none">Sign out</a>
+  </nav>
+</header>
+<main>
+  <div class="col" id="leftcol">
+    <div class="card" id="term"></div>
+    <div class="gutter gutter-row" id="g-row" role="separator" aria-orientation="horizontal" aria-label="Resize terminal and log" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    <div class="card" id="log"></div>
+  </div>
+  <div class="gutter gutter-col" id="g-col" role="separator" aria-orientation="vertical" aria-label="Resize side panel" tabindex="0" title="Drag to resize · double-click to reset"></div>
+  <div class="col side">
+    <div class="card" id="startcard">
+      <div class="noderow">
+        <label for="nodesel">Node</label>
+        <select id="nodesel" class="field" aria-label="Switch node"></select>
+      </div>
+      <div class="node-state"><span id="state-badge" class="badge">New</span><span id="state-text"></span></div>
+
+      <div id="setup">
+        <select id="ctrl" class="field" aria-label="Controller"></select>
+        <div id="zcfields" style="display:none">
+          <div class="step" data-step="1"><span class="num">1</span>Choose your ZEDEDA orchestrator instance</div>
+          <select id="zc-cluster-sel" class="field" aria-label="ZEDEDA orchestrator instance"></select>
+          <input id="zc-cluster" class="field" style="display:none" placeholder="Orchestrator instance address (paste the URL of its web UI)" spellcheck="false">
+          <div class="step" data-step="2"><span class="num">2</span>Paste an API token and connect</div>
+          <div class="tokenrow">
+            <input id="zc-token" class="field" type="password" autocomplete="off" placeholder="API token (kept in this page's memory only)">
+            <button id="zc-connect" class="mini">Connect</button>
+          </div>
+          <div id="zc-status" class="hint"></div>
+          <div class="step" data-step="3"><span class="num">3</span>Check the new node</div>
+          <div id="zc-details" hidden>
+            <select id="zc-project" class="field" disabled aria-label="Project"><option value="">project</option></select>
+            <input id="zc-newproj" class="field" hidden placeholder="new project name" aria-label="New project name" spellcheck="false">
+            <select id="zc-model" class="field" disabled aria-label="Model"><option value="">model</option></select>
+            <select id="zc-network" class="field" disabled aria-label="eth0 network"><option value="">eth0 network</option></select>
+            <input id="zc-name" class="field" placeholder="node name" aria-label="Node name">
+          </div>
+        </div>
+      </div>
+
+      <button id="boot" class="wide">Start node</button>
+      <div id="boot-note" class="hint"></div>
+
+      <details id="more">
+        <summary>More</summary>
+        <div class="more-items">
+          <button id="stop-node" class="linkbtn plain" type="button" hidden>Stop node</button>
+          <button id="reset-node" class="linkbtn" type="button">Reset this node (new identity)…</button>
+          <a id="zc-open" class="ext" href="#" target="_blank" rel="noopener" style="display:none">Open ZEDEDA ↗</a>
+          <span class="hint" id="cpus" style="margin-top:0"></span>
+        </div>
+      </details>
+      <input type="checkbox" id="fresh" hidden>
+    </div>
+    <div class="card">
+      <strong>Stages</strong>
+      <ul id="stages"></ul>
+    </div>
+    <div class="card">
+      <strong>Node details</strong>
+      <dl>
+        <dt>Node slot</dt><dd id="slot">—</dd>
+        <dt>Controller</dt><dd id="ctrlinfo">—</dd>
+        <dt>Serial</dt><dd><span id="serial">—</span> <button id="copyserial" class="mini">copy</button></dd>
+        <dt>Device UUID</dt><dd id="uuid">—</dd>
+        <dt>Apps</dt><dd id="appstate">—</dd>
+        <dt>Portmap</dt><dd id="portmap" style="white-space:pre-line">—</dd>
+      </dl>
+      <div class="hint">Deploy any container app to this node from ZEDEDA, like any other edge node.
+        <a id="apps-open" class="ext" href="#" target="_blank" rel="noopener" style="display:none">Open ZEDEDA ↗</a></div>
+    </div>
+  </div>
+</main>
+
+<dialog id="about" aria-labelledby="about-title">
+  <div class="about-head">
+    <img src="/eve-icon.svg" alt="">
+    <h2 id="about-title">EVE in a browser</h2>
+    <button id="about-close" class="iconbtn" type="button" aria-label="Close">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
+  </div>
+  <div class="about-body">
+    <p>This page runs a <b>real EVE-OS edge node inside your browser tab</b>. It's the stock EVE software (pillar 17.14.0),
+      not a simulation. It onboards to the <b>ZEDEDA orchestration service</b> like a physical box, shows up as an edge node in your project,
+      and runs the container apps you deploy to it.</p>
+
+    <h3>Get started</h3>
+    <ol>
+      <li>Get an <b>API token</b> for your ZEDEDA user (the same kind zcli and Terraform use).</li>
+      <li>Choose your <b>ZEDEDA orchestrator instance</b> (or add one by pasting the URL you use in the browser) and the token, then press <b>Connect</b>.</li>
+      <li>Check the proposed <b>project</b>, <b>model</b> and <b>eth0 network</b>, name the node, and press <b>Create node and start</b>.
+        Whatever your account lacks is made for you: the <b>EVE-in-a-browser</b> model, an <b>eveb-net</b> network (DHCP),
+        or a new project (<i>+ New project…</i>). The page then creates and activates the node; the device onboards itself.
+        Expect about 3–5 minutes to <i>Online</i>.</li>
+      <li>In ZEDEDA, <b>deploy apps</b> to the node as you would to any edge node. The node is always <b>ARM64</b>
+        (the CPU in the tab is emulated, even on an x86 PC), so use arm64 or multi-arch container images. About 1.3 GiB
+        of the node's 2 GiB is left for apps.</li>
+      <li>Logs, Edge View and reboot work from ZEDEDA too.</li>
+    </ol>
+
+    <h3>How it works</h3>
+    <div class="stack">
+      <div><b>Your browser tab</b>: the Linux kernel compiled to WebAssembly with an emulated ARM64 CPU, running on worker threads (2 vCPUs, 2 GiB).</div>
+      <div><b>EVE-OS</b>: an Alpine arm64 userland plus the unmodified EVE pillar image, streamed over HTTP as a read-only disk.</div>
+      <div><b>Storage</b>: the node's data disk lives in this browser's storage (IndexedDB), so the node and its identity survive a reload.</div>
+      <div><b>Network</b>: a WebSocket relay on this site carries the node's TCP and UDP traffic (outbound; port maps are TCP only) to ZEDEDA and container registries.</div>
+    </div>
+
+    <h3>Good to know</h3>
+    <ul>
+      <li><b>The node runs while the tab is open.</b> Close it and the node powers off; open it again, press <b>Start node</b>, and it comes back with the same identity (no token needed). <b>Restart node</b> reboots it; <i>More → Stop node</i> powers it off.</li>
+      <li><b>Several nodes per browser, one per tab.</b> Each node has its own disk and identity and its own address
+        (<code>?node=&lt;name&gt;</code>; bookmark it). Use the <b>Node</b> menu to switch nodes or create a new one;
+        if a node is running, the other one opens in a new tab so the running one keeps going.
+        <i>More → Reset this node</i> wipes the current node and gives it a new identity.</li>
+      <li><b>Container apps only.</b> There is no hypervisor in a tab, so VM apps don't run.</li>
+      <li>The node's internet traffic leaves from this site's server, limited to ZEDEDA, Docker Hub and the Alpine mirrors.
+        Inbound port maps aren't offered on this site.</li>
+      <li>It's WebAssembly, so expect it to be slower than real hardware. Use a recent desktop Chrome or Edge.</li>
+    </ul>
+
+    <h3>Privacy</h3>
+    <p>Your API token stays in this page's memory. It goes, per request, through this site's proxy to <code>*.zededa.net</code>
+      and is never stored or logged. The node's disk and device keys stay in your browser.</p>
+
+    <div class="about-foot">
+      <a href="https://github.com/zededa/eve-browser" target="_blank" rel="noopener">Source on GitHub ↗</a>
+      <a href="https://github.com/zededa/eve-unkernel" target="_blank" rel="noopener">Kernel source (GPL) ↗</a>
+      <a href="https://github.com/lf-edge/eve" target="_blank" rel="noopener">EVE-OS (LF Edge) ↗</a>
+      <a href="https://zededa.com" target="_blank" rel="noopener">ZEDEDA ↗</a>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="newnode-dlg" aria-labelledby="newnode-title">
+  <form method="dialog" id="newnode-form">
+    <h2 id="newnode-title">New node</h2>
+    <div class="hint">A new device with its own disk and identity. Its name is also its page address and the node name in ZEDEDA.</div>
+    <input id="newnode-name" class="field" maxlength="32" spellcheck="false" autocomplete="off" aria-label="Node name">
+    <div id="newnode-err" class="hint"></div>
+    <div class="dlg-actions">
+      <button type="button" class="secondary" id="newnode-cancel">Cancel</button>
+      <button type="submit" id="newnode-create">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="/xterm/lib/xterm.js"></script>
+<script src="/xterm/fit/addon-fit.js"></script>
+<script src="/site.js"></script>
+<script type="module" src="/main.js"></script>
+</body>
+</html>

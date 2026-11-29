@@ -1,0 +1,157 @@
+{
+  "id": {
+    "version": "9"
+  },
+  "datastores": [
+    {
+      "id": "6ba7b810-9dad-11d1-80b4-000000000001",
+      "dType": 5,
+      "fqdn": "docker://docker.io"
+    }
+  ],
+  "contentInfo": [
+    {
+      "uuid": "6ba7b810-9dad-11d1-80b4-000000000002",
+      "dsId": "6ba7b810-9dad-11d1-80b4-000000000001",
+      "URL": "library/nginx:alpine",
+      "iformat": 8,
+      "displayName": "nginx-image",
+      "generationCount": 0
+    }
+  ],
+  "volumes": [
+    {
+      "uuid": "6ba7b810-9dad-11d1-80b4-000000000003",
+      "origin": {
+        "type": 2,
+        "downloadContentTreeID": "6ba7b810-9dad-11d1-80b4-000000000002"
+      },
+      "displayName": "nginx-volume",
+      "generationCount": 0
+    }
+  ],
+  "networkInstances": [
+    {
+      "uuidandversion": {
+        "uuid": "6ba7b810-9dad-11d1-80b4-000000000004",
+        "version": "2"
+      },
+      "displayname": "local-nat",
+      "instType": 2,
+      "activate": true,
+      "port": {
+        "name": "uplink"
+      },
+      "ipType": 1,
+      "ip": {
+        "dhcp": 1,
+        "subnet": "10.11.12.0/24",
+        "gateway": "10.11.12.1",
+        "dns": [
+          "10.11.12.1"
+        ],
+        "dhcpRange": {
+          "start": "10.11.12.2",
+          "end": "10.11.12.254"
+        }
+      }
+    }
+  ],
+  "apps": [
+    {
+      "uuidandversion": {
+        "uuid": "6ba7b810-9dad-11d1-80b4-000000000005",
+        "version": "5"
+      },
+      "displayname": "nginx-test",
+      "activate": true,
+      "fixedresources": {
+        "memory": 262144,
+        "maxmem": 262144,
+        "vcpus": 1
+      },
+      "volumeRefList": [
+        {
+          "uuid": "6ba7b810-9dad-11d1-80b4-000000000003",
+          "generationCount": 0
+        }
+      ],
+      "interfaces": [
+        {
+          "name": "eth0",
+          "networkId": "6ba7b810-9dad-11d1-80b4-000000000004",
+          "acls": [
+            {
+              "id": 1,
+              "name": "allow-all",
+              "matches": [
+                {
+                  "type": "ip",
+                  "value": "0.0.0.0/0"
+                }
+              ]
+            },
+            {
+              "id": 2,
+              "name": "portmap-http",
+              "matches": [
+                {
+                  "type": "protocol",
+                  "value": "tcp"
+                },
+                {
+                  "type": "lport",
+                  "value": "8070"
+                }
+              ],
+              "actions": [
+                {
+                  "portmap": true,
+                  "appPort": 80
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "networks": [
+    {
+      "id": "6ba7b810-9dad-11d1-80b4-000000000006",
+      "type": 4,
+      "ip": {
+        "dhcp": 4
+      }
+    }
+  ],
+  "systemAdapterList": [
+    {
+      "name": "eth0",
+      "uplink": true,
+      "networkUUID": "6ba7b810-9dad-11d1-80b4-000000000006"
+    }
+  ],
+  "deviceIoList": [
+    {
+      "ptype": 1,
+      "phylabel": "eth0",
+      "logicallabel": "eth0",
+      "assigngrp": "",
+      "phyaddrs": {
+        "Ifname": "eth0"
+      },
+      "usage": 1
+    }
+  ],
+  "configItems": [
+    {
+      "key": "memory.apps.ignore.check",
+      "value": "true"
+    },
+    {
+      "key": "vector.enabled",
+      "value": "false"
+    }
+  ]
+}
