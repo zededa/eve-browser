@@ -114,7 +114,8 @@ node in a new tab; `?config=<dir>` picks a custom seed under `share/`.
 For a public deployment (hosted mode, TLS, egress allowlist) see
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
-The browser needs JSPI (Chromium ≥ 137 class); with cross-origin
+**Recommended browser: Chrome.** The page needs JSPI (Chrome 137 or
+later); with cross-origin
 isolation (the server sends COOP/COEP) the guest gets 2 CPUs in a Web
 Worker.
 

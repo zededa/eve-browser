@@ -218,30 +218,6 @@ async function writeGuestFile(gpath, buf) {
     await sh(`printf '%s' '${b64(u.subarray(i, i + CHUNK))}' | base64 -d >> ${gpath}`, false);
 }
 
-/** What this browser lacks to run a node at all (empty when nothing). The
- * kernel's CPU threads need JSPI; Lockdown Mode turns WebAssembly off. */
-const BROWSER_GAPS = (() => {
-  if (typeof WebAssembly !== "object") return ["WebAssembly (turned off, for example by Lockdown Mode)"];
-  if (typeof WebAssembly.Suspending !== "function" || typeof WebAssembly.promising !== "function")
-    return ["WebAssembly JSPI (Chrome or Edge 137+, Firefox 153+, Safari 27+)"];
-  return [];
-})();
-/** After a failed boot: what in this browser may have refused the node. */
-async function diagnoseBoot() {
-  const facts = [];
-  facts.push(crossOriginIsolated ? "cross-origin isolated" : "not cross-origin isolated (1 CPU)");
-  // the node's RAM is one shared WebAssembly memory of memoryMiB
-  let mem = "refused";
-  try { new WebAssembly.Memory({ initial: 2048 * 16, maximum: 2048 * 16, shared: true }); mem = "available"; } catch (e) { mem = `refused (${e?.message ?? e})`; }
-  facts.push(`2 GiB shared memory: ${mem}`);
-  try {
-    const { quota, usage } = await navigator.storage.estimate();
-    facts.push(`storage: ${Math.round((usage ?? 0) / 2 ** 20)} MiB used of ${Math.round((quota ?? 0) / 2 ** 30)} GiB allowed`);
-  } catch {}
-  facts.push(navigator.userAgent);
-  log(`diagnosis: ${facts.join("; ")}`, "warn");
-}
-
 async function stage(id, fn) {
   mark(id, "run");
   try { await fn(); mark(id, "ok"); }
@@ -318,7 +294,7 @@ async function boot(opts = {}) {
         ...(hasDebug ? [{ kind: "http", url: new URL("/share/debug.erofs", location.href).href, readOnly: true }] : []),
       ],
       onProgress: (p) => { if (p.stage) log(`[boot] ${p.stage}${p.loaded ? ` ${Math.round(p.loaded / 1048576)} MiB` : ""}`, "dim"); },
-    }).catch(async (e) => { await diagnoseBoot(); throw e; });
+    });
     globalThis.vm = vm; // for debugging from the devtools console
     vm.onOutput((b) => term.write(b));
     term.onData((d) => vm.write(d));
@@ -1237,19 +1213,6 @@ function updateGuide() {
   const hasCluster = Boolean(zcAddrs());
   const hasToken = Boolean($("zc-token").value.trim());
   const step = !needsSetup ? 0 : !hasCluster ? 1 : !zcConnected ? 2 : 3;
-
-  // a browser that can't run the kernel: say so before any account work
-  if (BROWSER_GAPS.length && !nodeRunning) {
-    $("state-badge").textContent = "Not supported";
-    $("state-badge").className = "badge failed";
-    $("state-text").textContent = `This browser can't run EVE nodes: it lacks ${BROWSER_GAPS.join(" and ")}. Use a current Chrome, Edge, Firefox or Safari on a computer.`;
-    $("setup").hidden = true;
-    $("boot").textContent = "Not supported in this browser";
-    $("boot").disabled = true;
-    $("boot-note").replaceChildren();
-    $("stop-node").hidden = true;
-    return;
-  }
 
   // state line
   const elsewhere = busyElsewhere && !nodeRunning;
