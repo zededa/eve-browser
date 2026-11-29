@@ -57,6 +57,7 @@ Browser tab                                   Host (Mac/PC)
 - **The guest** is [unkernel](https://github.com/pithings/unkernel):
   Linux compiled to one wasm module with a software aarch64 CPU (JIT),
   so the unmodified arm64 EVE pillar binaries run as-is. We build it
+  from our fork, [zededa/eve-unkernel](https://github.com/zededa/eve-unkernel),
   with ~30 extra kernel options EVE and k3s need (cgroup controllers,
   bridge + netfilter, ipsets, BPF device cgroup, CFS bandwidth —
   [kernel-config-eve.fragment](kernel-config-eve.fragment) records each
