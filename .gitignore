@@ -22,3 +22,7 @@ run.*.edgeview.sh
 /share/eve-config/
 /share/eve-config-orch/
 /share/debug.erofs
+# lab seeds carry private onboarding keys: only the public ZEDEDA seed is tracked
+/share/eve-config-*/
+!/share/eve-config-zedcloud/
+/share/evek-helm-agent
