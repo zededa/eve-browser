@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "for f in main.js server.mjs relay.mjs local-relay.mjs hash-password.mjs; do node --check $f || exit 1; done"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.10.0",

@@ -7,6 +7,9 @@ open lab behavior.
 
 ## Build and run
 
+A ready-made image is published by CI: `ghcr.io/zededa/eve-browser`
+(`latest` follows `main`). To build your own:
+
 ```bash
 scripts/build-pillar-erofs.sh          # once: regenerate share/pillar.erofs
 docker build -t evek-browser .

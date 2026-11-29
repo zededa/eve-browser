@@ -1,0 +1,82 @@
+# Checks and tests on every push and pull request; on main (and v* tags)
+# also builds the container image, disk images included, and publishes it
+# to ghcr.io/zededa/eve-browser.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - name: Syntax
+        run: npm run -s check
+        working-directory: web
+      - name: Tests
+        run: npm test
+        working-directory: web
+      - name: Shell scripts parse
+        run: for f in scripts/*.sh deploy/*.sh docker/*.sh; do bash -n "$f"; done
+
+  image:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      # derived artifacts the image carries (gitignored): EVE's pillar and
+      # debug root filesystems and its service binaries, from the published
+      # lfedge images. Unpacking a root filesystem needs root (device files).
+      - name: Build disk images
+        run: |
+          mkdir -p share
+          sudo scripts/build-pillar-erofs.sh
+          sudo scripts/build-debug-erofs.sh
+          scripts/extract-eve-services.sh
+          scripts/build-services-erofs.sh
+          ls -la share/*.erofs
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha
+            type=semver,pattern={{version}}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}

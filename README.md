@@ -87,6 +87,16 @@ Browser tab                                   Host (Mac/PC)
 
 ## Running it
 
+The quickest way is the published container image, which carries
+everything (page, relay, EVE disk images) and offers ZEDEDA as the
+controller:
+
+```bash
+docker run --rm -p 127.0.0.1:8090:8090 ghcr.io/zededa/eve-browser   # then open http://localhost:8090
+```
+
+To build and run from source instead (also for the Adam local lab):
+
 Prerequisites on the host: Node ≥ 20, Docker (for the Adam
 controller), and the large artifacts in place (see below).
 
@@ -140,6 +150,19 @@ accepts only pages from `https://www.eve-os.io` and the local page server
 to reach your network. Chrome may ask once whether the site may connect
 to your computer. If the relay isn't running, the node's start fails
 with a message saying so rather than falling back to the site.
+
+### Tests and CI
+
+```bash
+cd web && npm test        # relay (TCP, UDP, credit, allowlist, origin check) and hosted-mode server
+```
+
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml))
+runs the syntax checks and tests on every push and pull request. On
+`main` and `v*` tags it also builds the EVE disk images from the
+published lfedge images and pushes the container image to
+`ghcr.io/zededa/eve-browser` (`latest`, `sha-<commit>`, and the version
+for tags), for linux/amd64 and linux/arm64.
 
 ## Repository layout
 
