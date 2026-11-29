@@ -130,6 +130,8 @@
   details#more { margin-top: 10px; }
   details#more summary { cursor: pointer; color: var(--muted); font-size: 12.5px; }
   .more-items { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; margin-top: 7px; }
+  .relayrow { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); width: 100%; }
+  .relayrow select { flex: 1; margin: 0; font-size: 12.5px; padding: 4px 6px; }
   .linkbtn { background: none; border: 0; padding: 0; color: #ff9b9b; font-size: 12.5px; font-weight: 500; cursor: pointer; }
   .linkbtn:hover:not(:disabled) { text-decoration: underline; filter: none; }
   .linkbtn:disabled { color: #5d6877; background: none; cursor: default; }
@@ -231,6 +233,13 @@
         <div class="more-items">
           <button id="stop-node" class="linkbtn plain" type="button" hidden>Stop node</button>
           <button id="reset-node" class="linkbtn" type="button">Reset this node (new identity)…</button>
+          <label class="relayrow">Network
+            <select id="relay" class="field" aria-label="Network relay">
+              <option value="">Through this site</option>
+              <option value="local">Through this computer (local relay)</option>
+            </select>
+          </label>
+          <span class="hint" id="relay-note" style="margin-top:0"></span>
           <a id="zc-open" class="ext" href="#" target="_blank" rel="noopener" style="display:none">Open ZEDEDA ↗</a>
           <span class="hint" id="cpus" style="margin-top:0"></span>
         </div>
@@ -288,7 +297,7 @@
       <div><b>Your browser tab</b>: the Linux kernel compiled to WebAssembly with an emulated ARM64 CPU, running on worker threads (2 vCPUs, 2 GiB).</div>
       <div><b>EVE-OS</b>: an Alpine arm64 userland plus the unmodified EVE pillar image, streamed over HTTP as a read-only disk.</div>
       <div><b>Storage</b>: the node's data disk lives in this browser's storage (IndexedDB), so the node and its identity survive a reload.</div>
-      <div><b>Network</b>: a WebSocket relay on this site carries the node's TCP and UDP traffic (outbound; port maps are TCP only) to ZEDEDA and container registries.</div>
+      <div><b>Network</b>: a WebSocket relay on this site carries the node's TCP and UDP traffic (outbound; port maps are TCP only) to ZEDEDA and container registries. A relay on your own computer can do this instead (<i>More → Network</i>; see the README).</div>
     </div>
 
     <h3>Good to know</h3>

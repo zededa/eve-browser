@@ -121,11 +121,31 @@ later); with cross-origin
 isolation (the server sends COOP/COEP) the guest gets 2 CPUs in a Web
 Worker.
 
+### The network relay on your own computer
+
+By default a node's traffic goes through the relay of the site that
+serves the page. It can go through your own computer instead:
+
+```bash
+cd web && npm install && node local-relay.mjs   # ws://127.0.0.1:8091
+```
+
+then choose **More → Network → Through this computer** on the page (per
+browser; it applies at the next start). The node's traffic then leaves
+from your network: your LAN and internal orchestrators are reachable, the
+site's allowlist doesn't apply, and apps' port maps listen on your
+computer (`http://localhost:<port>`), also on a hosted site. The relay
+accepts only pages from `https://www.eve-os.io` and the local page server
+(`EVEK_RELAY_ORIGINS` changes the list), so other websites can't use it
+to reach your network. Chrome may ask once whether the site may connect
+to your computer. If the relay isn't running, the node's start fails
+with a message saying so rather than falling back to the site.
+
 ## Repository layout
 
 | Path | What |
 |---|---|
-| `web/` | The page: `server.mjs` (static + Wisp relay + inbound + Adam API), `main.js` (boot orchestration = the facade recipe), `index.html` |
+| `web/` | The page: `server.mjs` (static + relay + Adam API), `relay.mjs` (Wisp relay + inbound port maps), `local-relay.mjs` (the relay alone, for your own computer), `main.js` (boot orchestration = the facade recipe), `index.html` |
 | `web-ready/` | Artifacts the page serves: `unkernel.wasm` (our kernel build), Alpine erofs, data-disk template |
 | `share/` | `pillar.erofs` (stock pillar rootfs, rebuilt from the image — gitignored), `eve-config*/` controller seeds, `k3s` binary (gitignored) |
 | `scripts/` | `eve-run.mjs` (Node harness, the reference recipe), k3s harnesses, Adam PKI generator, kernel-fixup scripts |

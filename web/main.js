@@ -183,6 +183,28 @@ let nodeRunning = false; // a kernel is up (or coming up) in this tab
 let onboardedNow = false; // this start onboarded the node (vs. re-verified it)
 let hasDebug = false;    // the server offers EVE's debug service image
 const diskDev = { services: "", debug: "" }; // guest device of each optional disk ("" = not attached)
+// The node's network relay: this site (default) or this computer, where
+// web/local-relay.mjs runs (chosen under More → Network, per browser). A
+// local relay sends the traffic out from the visitor's own network and
+// lets apps' port maps listen on their computer.
+const LOCAL_RELAY = "ws://127.0.0.1:8091";
+const SITE_WS = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}`;
+function relayChoice() { try { return localStorage.getItem("evek.relay") === "local" ? "local" : ""; } catch { return ""; } }
+const relayBase = () => (relayChoice() === "local" ? LOCAL_RELAY : SITE_WS);
+/** A local relay that isn't running fails the start here, clearly, rather
+ * than the node's traffic quietly going through the site. */
+async function checkLocalRelay() {
+  const ok = await new Promise((res) => {
+    let ws;
+    try { ws = new WebSocket(`${LOCAL_RELAY}/wisp/`); } catch { res(false); return; }
+    ws.binaryType = "arraybuffer";
+    // generous: the browser may first ask whether this site may reach the computer
+    const t = setTimeout(() => { ws.close(); res(false); }, 60000);
+    ws.onmessage = () => { clearTimeout(t); ws.close(); res(true); }; // the relay's first credit packet
+    ws.onerror = () => { clearTimeout(t); res(false); };
+  });
+  if (!ok) throw new Error(`no relay answers at ${LOCAL_RELAY} on this computer. Start it (cd web && npm install && node local-relay.mjs), or set More → Network back to "Through this site".`);
+}
 let deviceUuid = "";
 // the guest reaches this page's server at 10.0.2.2:<port> (hostLoopback);
 // the server says which port, since behind a TLS proxy the page's own
@@ -280,6 +302,7 @@ async function boot(opts = {}) {
     const extra = [...(hasServices ? ["services"] : []), ...(hasDebug ? ["debug"] : [])];
     for (const n of ["services", "debug"])
       diskDev[n] = extra.includes(n) ? `/dev/wd${String.fromCharCode(100 + extra.indexOf(n))}` : "";
+    if (relayChoice() === "local") { await checkLocalRelay(); log(`network: through this computer (${LOCAL_RELAY})`, "dim"); }
     vm = await createKernel({
       worker: true,
       kernel: new URL("/assets/unkernel.wasm", location.href).href,
@@ -291,8 +314,8 @@ async function boot(opts = {}) {
       memoryMiB: 2048,
       net: {
         kind: "net",
-        backend: { kind: "wisp", servers: `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/wisp/` },
-        // guest 10.0.2.2 -> relay's 127.0.0.1 -> Adam on this machine
+        backend: { kind: "wisp", servers: `${relayBase()}/wisp/` },
+        // guest 10.0.2.2 -> the relay machine's 127.0.0.1 (Adam in the local lab)
         hostLoopback: true,
       },
       disks: [
@@ -707,8 +730,10 @@ echo "fserr=$(dmesg | grep -c 'EXT4-fs error (device wdb)')"`, false);
   if (profile.admin === "adam") $("appstate").textContent = "RUNNING";
   log(onboardedNow ? `EVE node up: onboarded to ${controllerLabel()} and managed by it.`
                    : `EVE node up and managed by ${controllerLabel()} (already onboarded).`, "okline");
-  if (SITE.inbound) portmaps.start();
-  else $("portmap").textContent = "not offered on this site (inbound reaches only the relay host)";
+  // port maps listen on the relay's machine: offered when that is this
+  // computer (local page server or local relay), or the site opts in
+  if (SITE.inbound || relayChoice() === "local") portmaps.start();
+  else $("portmap").textContent = "not offered on this site (use More → Network → This computer)";
 }
 
 /** Keep the app panel current while the controller deploys and removes
@@ -802,7 +827,7 @@ const portmaps = (() => {
 
   function connectRelay() {
     if (ws && ws.readyState <= WebSocket.OPEN) return;
-    ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/inbound`);
+    ws = new WebSocket(`${relayBase()}/inbound`);
     ws.binaryType = "arraybuffer";
     ws.onopen = () => { for (const [p, a] of active) if (a.state !== "error") { a.state = "pending"; send({ t: "listen", port: p }); } };
     ws.onclose = () => {
@@ -1504,6 +1529,11 @@ $("zc-token").addEventListener("keydown", (e) => { if (e.key === "Enter") zcConn
 $("zc-project").addEventListener("change", () => { zcSyncProject(); zcSyncNetworks(); updateGuide(); });
 $("zc-newproj").addEventListener("input", () => { zcSyncNetworks(); updateGuide(); });
 $("zc-name").addEventListener("input", updateGuide);
+$("relay").value = relayChoice();
+$("relay").addEventListener("change", () => {
+  try { localStorage.setItem("evek.relay", $("relay").value); } catch {}
+  $("relay-note").textContent = nodeRunning ? "Takes effect when the node next starts." : "";
+});
 // ---- nodes on this browser ---------------------------------------------
 // Each node is a slot: its own data disk (IndexedDB "kwdisk:<disk>-v1"),
 // serial and controller binding. The URL always names the slot, so a node
