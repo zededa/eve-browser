@@ -66,6 +66,22 @@ repository, together with its runbook, and point `EVEK_DEPLOY_ENV` at it:
 Instance details (which project, DNS provider, who holds the password)
 don't belong in this public repo.
 
+**A staging copy.** Run a second instance (its own settings file: another
+`EVEK_DOMAIN`, `VM` and `ADDRESS_NAME`, and `EVEK_SECRETS=deploy/.secrets/staging`
+so its password and build files stay apart), push every release there
+first, and check it before pushing the same commit to the main site:
+
+```bash
+cd web && EVEK_SITE_PASSWORD_FILE=… npm run -s smoke -- https://staging.example.com --expect $(git rev-parse --short HEAD)
+```
+
+`smoke-site.mjs` signs in and checks the headers, the version served,
+everything the page and a node download (including that the pillar disk
+is zstd-compressed: the browser kernel can't read lz4), that private files
+stay private, the relay (ZEDEDA reachable, other destinations and other
+sites' pages refused) and the ZEDEDA API proxy. It doesn't boot a node:
+do that once on staging too.
+
 Visitors see a sign-in form until they enter the site password; the
 session is an HttpOnly cookie for 7 days (`/logout` ends it). Five wrong
 attempts lock an address out for 15 minutes. Caddy strips any

@@ -16,6 +16,8 @@
 #   VM / ADDRESS_NAME / FIREWALL_RULE   default: eve-browser / eve-browser-ip / eve-browser-web
 #   GCLOUD        default: gcloud on PATH
 #   EVEK_CLUSTERS optional, ZEDEDA clusters the page proposes: "host" or "Label=host", comma-separated
+#   EVEK_SECRETS  default: deploy/.secrets — where the password hash and build files
+#                 go; give each instance its own (e.g. a staging copy of the site)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -34,7 +36,8 @@ ADDRESS_NAME=${ADDRESS_NAME:-eve-browser-ip}
 FIREWALL_RULE=${FIREWALL_RULE:-eve-browser-web}
 DOMAIN=${EVEK_DOMAIN:-}
 APEX=${EVEK_APEX:-}
-SECRETS=deploy/.secrets
+SECRETS=${EVEK_SECRETS:-deploy/.secrets}
+case "$SECRETS" in deploy/.secrets|deploy/.secrets/*) ;; *) echo "EVEK_SECRETS must be under deploy/.secrets (gitignored)"; exit 1;; esac
 g() { "$GCLOUD" --project "$PROJECT" "$@"; }
 need_domain() { [ -n "$DOMAIN" ] || { echo "set EVEK_DOMAIN (e.g. www.example.com), or EVEK_DEPLOY_ENV to a settings file"; exit 1; }; }
 
