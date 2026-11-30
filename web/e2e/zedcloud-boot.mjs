@@ -3,7 +3,11 @@
 // starts it, and waits until the node has onboarded and runs; then checks
 // the node is online in ZEDEDA, and deletes it again whatever happened.
 //
-// Environment (CI passes them from repository secrets and variables):
+// Run it from a CI job that holds the token as a secret, best in a private
+// repository of your own (a token in a public repo's secrets is one
+// malicious workflow away from leaking), or from your own machine.
+//
+// Environment:
 //   EVEK_SITE            the site, e.g. https://staging.example.com
 //   EVEK_SITE_PASSWORD   its site password (empty when the site has none)
 //   ZEDEDA_TOKEN         API token of a test user (needs only its test project)

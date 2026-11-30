@@ -164,6 +164,13 @@ published lfedge images and pushes the container image to
 `ghcr.io/zededa/eve-browser` (`latest`, `sha-<commit>`, and the version
 for tags), for linux/amd64 and linux/arm64.
 
+Two tests for a deployed copy of the site (see [docs/DEPLOY.md](docs/DEPLOY.md)):
+`web/smoke-site.mjs` (sign-in, downloads, disk formats, relay, API proxy)
+and `web/e2e/zedcloud-boot.mjs`, which boots a real node in headless
+Chromium against a ZEDEDA account and deletes it after. The second needs
+an API token: run it from your own machine or a private CI repository,
+not from this public one's secrets.
+
 ## Repository layout
 
 | Path | What |
