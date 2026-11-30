@@ -1115,17 +1115,19 @@ function zcSyncNetworks() {
   const client = nets.filter((n) => (n.ip?.dhcp ?? "") === "NETWORK_DHCP_TYPE_CLIENT");
   const ordered = [...client, ...nets.filter((n) => !client.includes(n))];
   sel.innerHTML = "";
-  if (!ordered.some((n) => n.name === EVEB_NET)) {
-    // network names are unique in the account: another project may
-    // already have "eveb-net"
-    const projName = isNewProject ? $("zc-newproj").value : $("zc-project").selectedOptions[0]?.dataset.name;
-    const taken = zcNets.some((n) => n.name === EVEB_NET);
-    const name = taken ? `${EVEB_NET}-${String(projName ?? "").replace(/[^A-Za-z0-9._-]/g, "")}`.replace(/-$/, "") : EVEB_NET;
+  // network names are unique in the account, so a project whose
+  // "eveb-net" was taken by another project gets "eveb-net-<project>";
+  // either one already in this project is used rather than created again
+  const projName = isNewProject ? $("zc-newproj").value : $("zc-project").selectedOptions[0]?.dataset.name;
+  const projNet = `${EVEB_NET}-${String(projName ?? "").replace(/[^A-Za-z0-9._-]/g, "")}`.replace(/-$/, "");
+  const own = ordered.find((n) => n.name === EVEB_NET) ?? ordered.find((n) => n.name === projNet);
+  if (!own) {
+    const name = zcNets.some((n) => n.name === EVEB_NET) ? projNet : EVEB_NET;
     zcOption(sel, NEW, `${name} (DHCP, created for you)`, name);
   }
   for (const n of ordered) zcOption(sel, n.name, n.name);
   sel.disabled = false;
-  zcPick(sel, zcStored("zc-network"), EVEB_NET);
+  zcPick(sel, zcStored("zc-network"), own?.name ?? EVEB_NET);
 }
 /** What "Create node and start" will use and create, or what is missing. */
 function zcPlan() {
