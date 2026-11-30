@@ -1,0 +1,74 @@
+# Boots a real node on the staging site against a ZEDEDA test account
+# (web/e2e/zedcloud-boot.mjs): run it after deploying to staging, before
+# the same commit goes to the main site, and nightly.
+#
+# Repository settings it needs (Settings → Secrets and variables → Actions):
+#   secrets    EVEK_STAGING_PASSWORD   the staging site password
+#              ZEDEDA_TEST_TOKEN       API token of a test user limited to its test project
+#   variables  EVEK_STAGING_URL        e.g. https://staging.example.com
+#              ZEDEDA_TEST_CLUSTER     web UI host, e.g. zedcontrol.<cluster>.zededa.net
+#              ZEDEDA_TEST_PROJECT     the test project's name
+name: e2e-staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      expect:
+        description: "git revision staging should be serving (empty: don't check)"
+        required: false
+  schedule:
+    - cron: "17 9 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-staging
+  cancel-in-progress: false
+
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      EVEK_SITE: ${{ vars.EVEK_STAGING_URL }}
+      EVEK_SITE_PASSWORD: ${{ secrets.EVEK_STAGING_PASSWORD }}
+      ZEDEDA_TOKEN: ${{ secrets.ZEDEDA_TEST_TOKEN }}
+      ZEDEDA_CLUSTER: ${{ vars.ZEDEDA_TEST_CLUSTER }}
+      ZEDEDA_PROJECT: ${{ vars.ZEDEDA_TEST_PROJECT }}
+      E2E_NAME: evek-e2e-${{ github.run_id }}
+      E2E_OUT: ${{ github.workspace }}/e2e-out
+    steps:
+      - name: Configured?
+        id: cfg
+        run: |
+          if [ -z "$EVEK_SITE" ] || [ -z "$ZEDEDA_TOKEN" ] || [ -z "$ZEDEDA_CLUSTER" ] || [ -z "$ZEDEDA_PROJECT" ]; then
+            echo "::notice::staging e2e not configured (see the workflow header); skipping"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        if: steps.cfg.outputs.run == 'true'
+        working-directory: web
+        run: npm ci && npx playwright install --with-deps chromium
+      - name: Smoke checks
+        if: steps.cfg.outputs.run == 'true'
+        working-directory: web
+        run: node smoke-site.mjs "$EVEK_SITE" ${{ inputs.expect && format('--expect {0}', inputs.expect) || '' }}
+      - name: Boot a node
+        if: steps.cfg.outputs.run == 'true'
+        working-directory: web
+        run: node e2e/zedcloud-boot.mjs
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.cfg.outputs.run == 'true'
+        with:
+          name: e2e-out
+          path: e2e-out
+          if-no-files-found: ignore

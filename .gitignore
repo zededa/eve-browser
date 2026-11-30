@@ -27,3 +27,4 @@ run.*.edgeview.sh
 /share/eve-config-*/
 !/share/eve-config-zedcloud/
 /share/evek-helm-agent
+/web/e2e-out/

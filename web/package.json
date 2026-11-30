@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.mjs",
     "test": "node --test test/*.test.mjs",
-    "check": "for f in main.js server.mjs relay.mjs local-relay.mjs hash-password.mjs smoke-site.mjs; do node --check $f || exit 1; done",
+    "check": "for f in main.js server.mjs relay.mjs local-relay.mjs hash-password.mjs smoke-site.mjs e2e/zedcloud-boot.mjs; do node --check $f || exit 1; done",
     "smoke": "node smoke-site.mjs"
   },
   "dependencies": {
@@ -14,5 +14,8 @@
     "@xterm/xterm": "^5.5.0",
     "unkernel": "0.2.0-261128-df6d726",
     "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.57.0"
   }
 }
