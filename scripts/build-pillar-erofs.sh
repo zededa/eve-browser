@@ -15,7 +15,11 @@ docker export "$c" | tar -x -C pillar/image
 
 echo "packing share/pillar.erofs …"
 mkdir -p share
-docker run --rm -v "$PWD/pillar/image:/in:ro" -v "$PWD/share:/out" alpine:3.21 sh -c \
-  'apk add -q erofs-utils && mkfs.erofs -z lz4 /out/pillar.erofs.new /in && mv /out/pillar.erofs.new /out/pillar.erofs'
+# zstd, not lz4: the browser kernel's erofs lz4 path fails reads with
+# -ENOMEM (pillar's binaries then segfault). Alpine's erofs-utils has no
+# zstd, Debian's has.
+docker run --rm -v "$PWD/pillar/image:/in:ro" -v "$PWD/share:/out" -e DEBIAN_FRONTEND=noninteractive debian:trixie-slim sh -c \
+  'apt-get -qq update >/dev/null && apt-get -qq install -y --no-install-recommends erofs-utils >/dev/null &&
+   mkfs.erofs -z zstd /out/pillar.erofs.new /in && mv /out/pillar.erofs.new /out/pillar.erofs'
 ls -la share/pillar.erofs
-echo "done — boot a node once to confirm the kernel mounts it (erofs lz4)"
+echo "done — boot a node once to confirm the kernel mounts it"
