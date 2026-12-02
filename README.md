@@ -126,8 +126,8 @@ node in a new tab; `?config=<dir>` picks a custom seed under `share/`.
 For a public deployment (hosted mode, TLS, egress allowlist) see
 [docs/DEPLOY.md](docs/DEPLOY.md).
 
-**Recommended browser: Chrome.** The page needs JSPI (Chrome 137 or
-later); with cross-origin
+**Recommended browser: Chrome.** Safari 27+ works too (a node ran in
+Safari 27.2). The page needs JSPI (Chrome 137 or later); with cross-origin
 isolation (the server sends COOP/COEP) the guest gets 2 CPUs in a Web
 Worker.
 
@@ -232,6 +232,12 @@ host↔kernel ABI is versioned).
   no KubeVirt/Longhorn/TPM (containers only);
   floating point stays interpreted, so CPU-bound apps are slow; one
   node per browser profile per slot (Web Lock guards the disk).
+- **App limits**: the CPU runs Armv8.0-A with FP/AdvSIMD plus AES, PMULL,
+  SHA1/2/512/3, CRC32 and LSE (unkernel SDK); a binary built for a newer
+  CPU stops with SIGILL (`dmesg`: `unhandled trap sig=4 … insn=…`).
+  Apps get about 1.3 GiB of memory (EVE's cgroup takes 650 MiB of the
+  tab's 2 GiB). During a ~300 MB image pull the node's controller pings
+  timed out and ZEDEDA showed the node as suspect.
 - **Security**: by default the relay is an open outbound proxy bound to
   loopback, for the local lab. Anything public must run hosted mode
   (`EVEK_HOSTED=1`: egress allowlist, same-Origin WebSockets, budgets)
