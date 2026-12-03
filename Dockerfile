@@ -21,5 +21,6 @@ COPY share/edgeview/ share/edgeview/
 COPY share/eve-config-zedcloud/ share/eve-config-zedcloud/
 ENV EVEK_HOSTED=1 EVEK_BIND=0.0.0.0 EVEK_PORT=8090 EVEK_PROFILES=zedcloud
 EXPOSE 8090
-USER node
+# Numeric uid (node = 1000 in node:22-alpine): Kubernetes runAsNonRoot cannot verify a user name.
+USER 1000
 CMD ["node", "web/server.mjs"]
