@@ -1,6 +1,6 @@
 # Checks and tests on every push and pull request; on main (and v* tags)
 # also builds the container image, disk images included, and publishes it
-# to ghcr.io/zededa/eve-browser.
+# to ghcr.io/zededa/eve-browser and docker.io/zededa/eve-browser.
 name: ci
 
 on:
@@ -65,10 +65,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}
+          images: |
+            ghcr.io/${{ github.repository }}
+            docker.io/zededa/eve-browser
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
